@@ -25,9 +25,9 @@ The project is a Python port of an earlier Java version (`Square`, `Piece`, `Che
 | Square, Piece, Pawn, Rook, Knight, Bishop, Queen, King, ChessBoard, Move, GameStateManager | `engine.py` | Rules, board state, move validation, check/checkmate/stalemate |
 | NetworkManager (plus the new game server) | `network.py` | Wire protocol, `ChessServer`, and the client-side `NetworkManager` |
 | ConnectionUI, GUI | `ui.py` | Connection screen and game window |
-| CheckMate (main) | `main.py` | Program entry point |
+| (new) | `bench_latency.py` | Latency benchmark: two clients and one server on one machine |
 
-`ui.py` also has its own `__main__` block, so `python ui.py` launches the same connection screen.
+`ui.py` is the program both players run (`python ui.py`). `network.py` can also be run on its own as a dedicated server.
 
 ## Architecture
 
@@ -114,9 +114,11 @@ When a game ends or a player leaves, the server closes the connections, resets, 
 Requires Python 3.8+ with Tkinter (bundled on Windows and macOS; on Debian/Ubuntu: `sudo apt install python3-tk`). Pillow is optional and only used for piece images.
 
 ```bash
-pip install -r requirements.txt     # Pillow, for piece images (optional)
-python main.py
+pip install pillow      # optional, for piece images
+python ui.py
 ```
+
+Keep the `images/` folder next to `ui.py`. Without Pillow (or the images) the board uses Unicode chess glyphs.
 
 ### Playing a game
 
@@ -136,6 +138,27 @@ python network.py --port 5000     # custom port
 ```
 
 Note: the connection screen currently always uses port 1234, so a server on another port needs the port changed in `ui.py` as well.
+
+## Latency benchmark
+
+`bench_latency.py` connects two clients to one server and plays 200 knight moves back and forth, recording the round-trip time (sender sends a move until its own copy of the broadcast returns) and the delivery time (until the opponent receives it).
+
+```bash
+python bench_latency.py
+```
+
+Results from one run with the server and both clients on the same Windows 11 laptop (this leaves out real network delay):
+
+| Metric | Median | Mean | 95th percentile | Max |
+| :--- | :--- | :--- | :--- | :--- |
+| Round trip | 0.25 ms | 0.27 ms | 0.41 ms | 0.89 ms |
+| Delivery to opponent | 0.26 ms | 0.28 ms | 0.42 ms | 0.93 ms |
+
+A typical move message is 174 bytes, and 0 of 200 moves were rejected.
+
+## Testing
+
+Testing was manual: two instances played through the host-and-join flow, steering games toward checkmate, stalemate, castling, promotion, and player disconnect. There is no automated test suite yet; engine tests with known positions and legal-move counts are the most useful next step.
 
 ## Known limitations
 
